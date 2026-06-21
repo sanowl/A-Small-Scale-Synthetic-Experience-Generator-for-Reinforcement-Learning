@@ -1,0 +1,21 @@
+# runs / artifacts
+runs/
+*.png
+*.npz
+*.pt
+*.csv
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# env
+.venv/
+venv/
+.DS_Store
