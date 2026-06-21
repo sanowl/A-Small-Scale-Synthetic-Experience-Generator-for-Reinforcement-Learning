@@ -91,13 +91,13 @@ def train_world_model(train_ds, val_ds, cfg, n_actions: int, device,
                 pred_next, pred_r, done_logit = model(obs, act)
                 loss_dyn = F.mse_loss(pred_next, next_obs)
                 loss_r = F.mse_loss(pred_r, reward)
-                loss_d = F.binary_cross_entropy_with_logits(done_logit, done)
+                loss_d = F.binary_cross_entropy_with_logits(done_logit, done, pos_weight=pos_weight)
                 loss = loss_dyn + cfg.reward_loss_weight * loss_r + cfg.done_loss_weight * loss_d
             else:
                 res = model(obs, act, next_obs)
                 loss_dyn = F.mse_loss(res["z_next_pred"], res["z_target"].detach())
                 loss_r = F.mse_loss(res["reward"], reward)
-                loss_d = F.binary_cross_entropy_with_logits(res["done_logit"], done)
+                loss_d = F.binary_cross_entropy_with_logits(res["done_logit"], done, pos_weight=pos_weight)
                 loss_v = _variance_loss(res["z"])
                 loss_c = _covariance_loss(res["z"])
                 loss = (
