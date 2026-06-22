@@ -63,6 +63,39 @@ def plot_comparison(real_history, syn_history, target, offline_size, outpath,
     return outpath
 
 
+def plot_comparison_bands(series, target, offline_size, outpath,
+                          title="Sample efficiency (mean ± std over seeds)"):
+    """Headline M4 plot with variance bands.
+
+    ``series`` is a list of dicts, each:
+        {label, color, x (1d grid), mean (1d), std (1d), to_target (scalar or None)}
+    """
+    os.makedirs(os.path.dirname(os.path.abspath(outpath)), exist_ok=True)
+    fig, ax = plt.subplots(figsize=(8.5, 5.5))
+
+    for s in series:
+        x, mean, std = s["x"], s["mean"], s["std"]
+        ax.plot(x, mean, "-", color=s["color"], label=s["label"], linewidth=2)
+        ax.fill_between(x, mean - std, mean + std, color=s["color"], alpha=0.18)
+        if s.get("to_target") is not None:
+            ax.axvline(s["to_target"], color=s["color"], ls="--", alpha=0.35)
+
+    ax.axvline(offline_size, color="gray", ls=":", alpha=0.5)
+    ax.annotate("offline data\ncollected", (offline_size, 0.02),
+                color="gray", fontsize=8, ha="center", va="bottom")
+    ax.axhline(target, color="black", ls="--", alpha=0.6, label=f"target = {target:g}")
+
+    ax.set_title(title, fontsize=11)
+    ax.set_xlabel("real-environment interactions (offline data + on-policy)")
+    ax.set_ylabel("task success rate")
+    ax.set_ylim(-0.03, 1.03)
+    ax.grid(alpha=0.25)
+    ax.legend(loc="lower right", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(outpath, dpi=130)
+    plt.close(fig)
+    return outpath
+
 def plot_bars(labels, groups, ylabel, outpath, title=""):
     """Grouped bar chart. ``groups`` is a list of (series_label, values)."""
     os.makedirs(os.path.dirname(os.path.abspath(outpath)), exist_ok=True)

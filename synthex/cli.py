@@ -72,6 +72,10 @@ def cmd_compare(args):
         cfg = replace(cfg, exp=replace(cfg.exp, finetune_budget=args.finetune_budget))
     if args.imag_steps is not None:
         cfg = replace(cfg, imag=replace(cfg.imag, total_steps=args.imag_steps))
+    if args.seeds is not None:
+        cfg = replace(cfg, exp=replace(cfg.exp, n_seeds=args.seeds))
+    if args.no_snap_off:
+        cfg = replace(cfg, exp=replace(cfg.exp, report_snap_off=False))
     run_comparison(cfg, verbose=not args.quiet)
     return 0
 
@@ -147,6 +151,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--real-budget", type=int, default=None, dest="real_budget")
     sp.add_argument("--finetune-budget", type=int, default=None, dest="finetune_budget")
     sp.add_argument("--imag-steps", type=int, default=None, dest="imag_steps")
+    sp.add_argument("--seeds", type=int, default=None,
+                    help="number of seeds to average over (mean±std bands)")
+    sp.add_argument("--no-snap-off", action="store_true", dest="no_snap_off",
+                    help="skip the honest snap=off synthetic curve (faster, less rigorous)")
     sp.set_defaults(func=cmd_compare)
 
     sp = sub.add_parser("ablate", help="run an M5 ablation")

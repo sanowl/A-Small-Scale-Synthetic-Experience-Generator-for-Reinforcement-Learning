@@ -83,6 +83,9 @@ class ExperimentConfig:
     finetune_budget: int = 12000     # real-env fine-tune steps after warm-start
     eval_episodes: int = 100         # eval rollouts (NOT counted as training interactions)
     eval_every: int = 4096           # log a measurement every N real training steps
+    n_seeds: int = 5                 # repeats per condition -> mean±std bands (anti-noise)
+    report_snap_off: bool = True     # also run the honest snap=False synthetic condition
+    curve_points: int = 41           # resolution of the interpolated mean±std curves
     outdir: str = "runs/m4"
     device: str = "auto"
 
@@ -110,5 +113,6 @@ class Config:
                 finetune_budget=4000,
                 eval_episodes=40,
                 eval_every=2048,
+                n_seeds=2,
             ),
         )

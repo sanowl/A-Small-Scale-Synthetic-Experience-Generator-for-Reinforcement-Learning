@@ -78,8 +78,20 @@ def _ablate_latent_vs_obs(cfg, device, outdir, verbose):
             print(f"\n[ablation] {kind}-space world model ...")
         c = replace(cfg, wm=replace(cfg.wm, kind=kind))
         results[kind] = _single_run(c, device, verbose)
+        if kind == "latent":
+            wm = results[kind]["wm_metrics"]
+            eff_rank = wm.get("latent_eff_rank", float("nan"))
+            mean_cos = wm.get("latent_mean_cos", float("nan"))
+            collapsed = (eff_rank < 0.1 * cfg.wm.latent_dim) or (mean_cos > 0.9)
+            results[kind]["collapsed"] = bool(collapsed)
+            results[kind]["latent_eff_rank"] = eff_rank
+            if verbose and collapsed:
+                print(f"  [WARN] latent encoder may be COLLAPSED "
+                      f"(eff_rank={eff_rank:.1f}/{cfg.wm.latent_dim}, mean_cos={mean_cos:.2f}); "
+                      f"the latent-vs-obs comparison is not trustworthy for this run.")
         if verbose:
-            print(f"  -> imagined={results[kind]['imagined_success']:.3f} "
+            # 'imagined' is the model's SELF-ASSESSED success — not real competence
+            print(f"  -> imagined(self-assessed)={results[kind]['imagined_success']:.3f} "
                   f"real={results[kind]['real_success']:.3f}")
     labels = ["obs", "latent"]
     plot_bars(
@@ -114,7 +126,7 @@ def _ablate_horizon(cfg, device, outdir, verbose, horizons=(5, 10, 20, 40, 80)):
             }
             if verbose:
                 print(f"[ablation] snap={snap} horizon={h:>3}  "
-                      f"imagined={imagined:.3f} real={real['success_rate']:.3f}")
+                      f"imagined(self-assessed)={imagined:.3f} real={real['success_rate']:.3f}")
 
     xs = list(horizons)
     series = [
@@ -140,7 +152,7 @@ def _ablate_stochasticity(cfg, device, outdir, verbose, slips=(0.0, 0.1, 0.2, 0.
             wm = run["wm_metrics"]
             fidelity = wm.get("next_cell_acc", wm.get("latent_cos", float("nan")))
             print(f"[ablation] slip={p:.2f}  wm_fidelity={fidelity:.3f} "
-                  f"imagined={run['imagined_success']:.3f} real={run['real_success']:.3f}")
+                  f"imagined(self-assessed)={run['imagined_success']:.3f} real={run['real_success']:.3f}")
 
     xs = list(slips)
     series = [

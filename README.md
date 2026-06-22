@@ -41,13 +41,23 @@ success
 ```bash
 pip install -r requirements.txt          # torch, numpy, matplotlib (CPU is fine)
 
-python -m synthex compare --quick         # ~1 min: smoke-run the entire loop
-python -m synthex compare                 # the full M4 headline experiment
+python -m synthex compare --quick         # smoke-run the entire loop (2 seeds, tiny)
+python -m synthex compare                 # the full M4 headline experiment (5 seeds)
+python -m synthex compare --slip 0.1      # the non-trivial regime — recommended headline
 ```
 
-Everything lands in `runs/m4/`: `comparison.png`, `comparison.csv`,
-`summary.json` (incl. interactions-to-target + speedup + a plain-English
-verdict), `wm_metrics.json`, and checkpoints for the world model and both agents.
+The comparison is **multi-seed by default** (`--seeds N`, default 5): each
+condition is repeated over distinct seeds and plotted as **mean ± std bands**, so
+the verdict survives PPO's seed variance rather than resting on one lucky run.
+
+The synthetic condition is run **both with `snap` on and off**, and the verdict
+is based on the honest **snap-off** curve (see *honest accounting* below).
+`--no-snap-off` skips it (faster, less rigorous).
+
+Everything lands in `runs/m4/`: `comparison.png` (banded), `comparison.csv` (every
+seed/condition measurement), `summary.json` (per-condition mean±std
+interactions-to-target, median speedup, support fraction, and a plain-English
+verdict), `wm_metrics.json`, and checkpoints (from seed 0).
 
 Other entry points:
 
@@ -124,19 +134,48 @@ model's errors*, the project's central failure mode.
 - **What counts as a real interaction.** The x-axis counts *training*
   interactions only: the offline dataset (charged in full to the synthetic
   condition) plus on-policy steps. Evaluation rollouts are **not** counted —
-  both conditions pay the same eval cost. The synthetic curve therefore
-  *starts* at x = offline-dataset-size, already non-trivial, which is the honest
-  way to show "fewer real interactions to target."
-- **Compounding error.** Autoregressive rollouts drift. Two controls from the
-  spec: a short re-seeding `horizon`, and (observation models only) `snap`,
-  which discretizes a predicted observation back to a valid one-hot grid state.
-  The `horizon` ablation deliberately turns these off to surface the
-  collapse-in-reality failure mode.
-- **Why a gridworld.** The spec's measuring stick must be *cheap and honest*:
-  here the true next-state and reward are trivial to compute, so every world-
-  model claim is checkable against ground truth. The headline task randomizes
-  the start cell (goal fixed) so "task success rate" is a smooth competence
-  metric rather than an all-or-nothing step.
+  both conditions pay the same eval cost, on a dedicated eval env with a fixed
+  seed so both are scored on the identical episodes. The synthetic curve
+  *starts* at x = offline-dataset-size.
+- **Multi-seed or it didn't happen.** A single PPO run per condition is inside
+  the noise band, so a one-seed "speedup" is not a result. The comparison
+  repeats every condition over `n_seeds` seeds (distinct seeds threaded into
+  data, world model, *and* PPO init) and reports mean ± std; the verdict is
+  cross-seed (support fraction + median speedup), not a single number.
+- **The `snap` subsidy — why snap-off is the headline.** With `snap` on, the
+  static channels of every imagined state (walls / goal / lava) are copied from
+  a **real** seed observation; the world model only has to predict the agent's
+  next cell. That is a real-data subsidy the synthetic condition isn't charged
+  for, and it inflates the result. So the comparison reports **both** snap-on and
+  snap-off curves and bases the verdict on **snap-off**, where the model must
+  generate the entire next state. The snap-on/snap-off gap *is* the size of the
+  subsidy, shown on the plot.
+- **Run the non-trivial regime.** With `slip_prob = 0` the dynamics are
+  deterministic and the obs world model becomes a near-perfect lookup, so the
+  mechanism is barely tested. The interesting result is at `slip_prob > 0`
+  (`--slip 0.1`), where the model must actually generalize — treat that as the
+  headline, not the footnote.
+- **Compounding error.** Autoregressive rollouts drift. Controls: a short
+  re-seeding `horizon` and (obs models only) `snap`. The `horizon` ablation
+  turns them off to surface the collapse-in-reality failure mode.
+
+### Known limitations (read before trusting a number)
+
+- **"Imagined success" is self-assessed.** During imagination, an episode's
+  success is defined by the world model's *own* done+reward prediction — logs
+  labelled `imagined(self-assessed)` are the model grading itself, exactly the
+  "great in imagination, collapses in reality" mirage. Only the real-env eval
+  curves are trustworthy.
+- **Seed-state bias.** Imagination is seeded from dataset states, and the dataset
+  is `scripted_frac` (default 30%) BFS-oracle, so seed states skew toward the
+  optimal-path manifold. The imagination-trained agent may under-learn recovery
+  from the off-path states a real learning policy visits early — a plausible
+  reason transfer can underperform what M2 fidelity suggests. Sweep
+  `seed_strategy` / `scripted_frac` before drawing strong conclusions.
+- **Latent collapse.** Per-dim variance can look healthy while the encoder
+  collapses to a low-rank subspace. `wm_metrics.json` reports `latent_eff_rank`
+  and `latent_mean_cos`, and the `latent_vs_obs` ablation flags a collapsed run
+  so you don't compare against a degenerate encoder.
 
 ## Project layout
 

@@ -35,11 +35,17 @@ def collect_dataset(env: GridWorld, n_transitions: int, scripted_frac: float, se
 
         next_obs, reward, done, info = env.step(action)
 
+        # Store TERMINAL-only done (goal / lava), excluding timeout truncation.
+        # Timeout depends on the step counter, not on (obs, action), so it is
+        # unpredictable from a transition and would only inject label noise into
+        # the done head — which the imagined env then reads as a real termination.
+        terminal = bool(done and not info.get("truncated", False))
+
         obs_buf.append(obs)
         act_buf.append(action)
         next_buf.append(next_obs)
         rew_buf.append(reward)
-        done_buf.append(done)
+        done_buf.append(terminal)
 
         if done:
             n_episodes += 1

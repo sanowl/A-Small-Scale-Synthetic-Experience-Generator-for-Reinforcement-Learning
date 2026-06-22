@@ -33,6 +33,36 @@ def _covariance_loss(z: torch.Tensor) -> torch.Tensor:
     return (off_diag.pow(2).sum()) / d
 
 
+@torch.no_grad()
+def _effective_rank(z: torch.Tensor) -> float:
+    """exp(entropy of normalized singular values) of the centered embeddings.
+
+    Ranges from 1 (full collapse to a line) up to latent_dim (isotropic). A value
+    far below latent_dim means the encoder is using only a few directions, even if
+    per-dim variance looks healthy.
+    """
+    zc = z - z.mean(dim=0, keepdim=True)
+    sv = torch.linalg.svdvals(zc)
+    sv = sv[sv > 1e-9]
+    if sv.numel() == 0:
+        return 0.0
+    p = sv / sv.sum()
+    entropy = -(p * (p + 1e-12).log()).sum()
+    return float(torch.exp(entropy))
+
+
+@torch.no_grad()
+def _mean_pairwise_cos(z: torch.Tensor, max_n: int = 1024) -> float:
+    """Mean absolute pairwise cosine similarity of embeddings (→1 means collapsed)."""
+    if z.shape[0] > max_n:
+        z = z[:max_n]
+    zn = F.normalize(z, dim=-1)
+    g = zn @ zn.T
+    n = g.shape[0]
+    off = (g.abs().sum() - torch.diagonal(g).abs().sum()) / max(n * (n - 1), 1)
+    return float(off)
+
+
 # --------------------------------------------------------------------- eval
 @torch.no_grad()
 def evaluate_world_model(model, dataset, grid_size: int | None = None) -> dict:
@@ -61,7 +91,13 @@ def evaluate_world_model(model, dataset, grid_size: int | None = None) -> dict:
         )
         out["reward_mae"] = float((res["reward"] - reward).abs().mean())
         out["done_acc"] = float(((res["done_logit"] > 0) == (done > 0.5)).float().mean())
-        out["latent_std"] = float(torch.sqrt(res["z"].var(dim=0) + 1e-4).mean())
+        # Collapse diagnostics. Per-dim std (VICReg target) can sit near 1 while the
+        # representation still collapses onto a low-rank subspace, so also report
+        # effective rank and mean pairwise cosine across the batch of embeddings.
+        z = res["z"]
+        out["latent_std"] = float(torch.sqrt(z.var(dim=0) + 1e-4).mean())
+        out["latent_eff_rank"] = _effective_rank(z)
+        out["latent_mean_cos"] = _mean_pairwise_cos(z)
 
     model.train()
     return out
