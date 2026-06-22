@@ -71,6 +71,29 @@ python -m synthex ablate    latent_vs_obs       # M5: latent vs observation mode
 python -m synthex ablate    stochasticity       # M5: stochasticity sweep
 ```
 
+### Partial-observability regime (where the world model can't be a lookup table)
+
+A 7×7 deterministic grid is the *easy* regime: with full observations the world
+model is essentially a lookup and `snap` does the rest. The interesting science
+starts when the model **can't** be near-perfect. Turn on an egocentric view and
+stochastic dynamics:
+
+```bash
+# the agent sees only a 5×5 window around itself (4 stacked frames for memory),
+# the world scrolls, and 10% of actions slip — the model must GENERATE the next
+# observation, not look it up. Snapping is automatically disabled here.
+python -m synthex compare --obs-mode egocentric --view 5 --frame-stack 4 --slip 0.1
+
+python -m synthex compare --obs-mode egocentric --key-door   # + a key sub-goal
+```
+
+Under partial observability the model cannot see what the agent can't, so
+imagined rollouts genuinely drift — this is where the horizon / fidelity-threshold
+questions stop being trivial and model exploitation actually bites. The
+`--key-door` flag adds a key sub-goal (the goal is unrewarded until the key is
+picked up); `has_key` is observed, so it's a sub-goal task rather than a memory
+test — a hidden key requiring a recurrent policy/model is the next rung.
+
 Useful flags (all subcommands): `--quick`, `--seed`, `--outdir`, `--device`,
 `--layout {empty,barrier,lava}`, `--size`, `--slip`, `--n-data`, `--epochs`,
 `--wm-kind {obs,latent}`. `compare` adds `--target`, `--real-budget`,

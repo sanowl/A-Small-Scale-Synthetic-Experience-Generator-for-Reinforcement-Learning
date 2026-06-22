@@ -20,6 +20,11 @@ class EnvConfig:
     slip_prob: float = 0.0           # >0 makes dynamics stochastic (M5 ablation)
     randomize_start: bool = True     # random start each episode (goal fixed) -> smooth success metric
     randomize_start_goal: bool = False  # randomize BOTH (harder, goal-conditioned)
+    # --- partial observability (the regime where the world model can't be a lookup) ---
+    obs_mode: str = "full"           # "full" | "egocentric"
+    view_size: int = 5               # egocentric window (odd); must be < size to be partial
+    frame_stack: int = 1             # stack last N frames (cheap memory, no recurrence)
+    key_door: bool = False           # key sub-goal: goal reward requires picking up the key first
     seed: int = 0
 
 

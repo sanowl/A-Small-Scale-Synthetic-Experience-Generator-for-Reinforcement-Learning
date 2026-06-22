@@ -182,9 +182,9 @@ class PPO:
                 nn.utils.clip_grad_norm_(self.net.parameters(), c.max_grad_norm)
                 self.opt.step()
                 last = {
-                    "pi_loss": float(pi_loss),
-                    "v_loss": float(v_loss),
-                    "entropy": float(ent),
+                    "pi_loss": float(pi_loss.detach()),
+                    "v_loss": float(v_loss.detach()),
+                    "entropy": float(ent.detach()),
                 }
         return last
 

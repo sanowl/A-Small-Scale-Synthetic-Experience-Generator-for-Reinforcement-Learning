@@ -28,6 +28,14 @@ def _apply_common(cfg: Config, args) -> Config:
         env = replace(env, size=args.size)
     if args.slip is not None:
         env = replace(env, slip_prob=args.slip)
+    if args.obs_mode is not None:
+        env = replace(env, obs_mode=args.obs_mode)
+    if args.view is not None:
+        env = replace(env, view_size=args.view)
+    if args.frame_stack is not None:
+        env = replace(env, frame_stack=args.frame_stack)
+    if args.key_door:
+        env = replace(env, key_door=True)
     env = replace(env, seed=args.seed)
 
     data = replace(cfg.data, seed=args.seed + 1)
@@ -137,6 +145,13 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--layout", type=str, default=None, choices=["empty", "barrier", "lava"])
         sp.add_argument("--size", type=int, default=None)
         sp.add_argument("--slip", type=float, default=None, help="env slip probability")
+        sp.add_argument("--obs-mode", type=str, default=None, dest="obs_mode",
+                        choices=["full", "egocentric"], help="full grid vs partial egocentric view")
+        sp.add_argument("--view", type=int, default=None, help="egocentric window size (odd)")
+        sp.add_argument("--frame-stack", type=int, default=None, dest="frame_stack",
+                        help="number of stacked frames (cheap memory)")
+        sp.add_argument("--key-door", action="store_true", dest="key_door",
+                        help="add the key sub-goal (goal reward requires the key)")
         sp.add_argument("--n-data", type=int, default=None, dest="n_data",
                         help="offline dataset size (real-interaction cost)")
         sp.add_argument("--wm-kind", type=str, default=None, dest="wm_kind",

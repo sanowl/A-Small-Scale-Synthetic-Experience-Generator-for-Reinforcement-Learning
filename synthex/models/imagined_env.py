@@ -23,12 +23,12 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from synthex.envs.gridworld import N_CHANNELS, AGENT_CH
+from synthex.envs.gridworld import AGENT_CH
 
 
 class ImaginedEnv:
     def __init__(self, world_model, seed_pool, start_obs, cfg_imag,
-                 grid_size, n_actions, device, seed: int = 0):
+                 grid_size, n_channels, n_actions, snappable, device, seed: int = 0):
         self.wm = world_model
         self.state_kind = world_model.state_kind
         self.state_dim = world_model.state_dim
@@ -36,8 +36,11 @@ class ImaginedEnv:
         self.n_actions = n_actions
         self.cfg = cfg_imag
         self.horizon = cfg_imag.horizon
-        self.snap = cfg_imag.snap and self.state_kind == "obs"
+        # snapping is only valid for snappable envs (full-obs, single dynamic channel);
+        # under partial observability the model must generate the whole next obs
+        self.snap = bool(cfg_imag.snap and self.state_kind == "obs" and snappable)
         self.size = grid_size
+        self.n_channels = n_channels
         self.device = device
         self._rng = np.random.default_rng(seed)
 
@@ -69,9 +72,10 @@ class ImaginedEnv:
 
         if self.state_kind == "obs":
             self._cur_obs = seed_obs
-            static = seed_obs.reshape(1, N_CHANNELS, self.size, self.size).clone()
-            static[:, AGENT_CH] = 0.0       # everything except the agent channel is static
-            self._static = static
+            if self.snap:
+                static = seed_obs.reshape(1, self.n_channels, self.size, self.size).clone()
+                static[:, AGENT_CH] = 0.0   # everything except the agent channel is static
+                self._static = static
             state = self._cur_obs
         else:
             self._cur_state = self.wm.obs_to_state(seed_obs)
@@ -82,7 +86,7 @@ class ImaginedEnv:
     # ------------------------------------------------------------------ snapping
     def _snap_obs(self, obs_pred: torch.Tensor) -> torch.Tensor:
         hw = self.size * self.size
-        a0 = AGENT_CH * hw                       # start of the agent channel in the flat vector
+        a0 = AGENT_CH * hw                       # agent channel is first; flat offset 0
         agent_slice = obs_pred.reshape(-1)[a0 : a0 + hw]
         cell = int(agent_slice.argmax().item())
         snapped = self._static.reshape(1, -1).clone()   # static channels; agent channel is zeroed

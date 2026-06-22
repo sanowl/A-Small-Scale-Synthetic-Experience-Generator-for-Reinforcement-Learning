@@ -41,7 +41,7 @@ def train_wm_stage(cfg, train_ds, val_ds, env, device, verbose=True):
               f"({cfg.wm.epochs} epochs over {len(train_ds)} transitions)")
     wm, history = train_world_model(
         train_ds, val_ds, cfg.wm, env.n_actions, device,
-        grid_size=env.size, verbose=verbose,
+        grid_size=env.size, obs_mode=env.obs_mode, verbose=verbose,
     )
     return wm, history, history[-1]
 
@@ -51,7 +51,8 @@ def build_imagined_env(cfg, wm, dataset, env, device, seed=0):
     seed_pool = dataset.obs
     start_obs = torch.as_tensor(env.reset(seed=cfg.env.seed), dtype=torch.float32)
     return ImaginedEnv(
-        wm, seed_pool, start_obs, cfg.imag, env.size, env.n_actions, device, seed=seed
+        wm, seed_pool, start_obs, cfg.imag, env.size, env.n_channels,
+        env.n_actions, env.snappable, device, seed=seed,
     )
 
 

@@ -65,7 +65,8 @@ def _mean_pairwise_cos(z: torch.Tensor, max_n: int = 1024) -> float:
 
 # --------------------------------------------------------------------- eval
 @torch.no_grad()
-def evaluate_world_model(model, dataset, grid_size: int | None = None) -> dict:
+def evaluate_world_model(model, dataset, grid_size: int | None = None,
+                        obs_mode: str = "full") -> dict:
     model.eval()
     obs, act, next_obs = dataset.obs, dataset.action, dataset.next_obs
     reward, done = dataset.reward, dataset.done
@@ -76,7 +77,9 @@ def evaluate_world_model(model, dataset, grid_size: int | None = None) -> dict:
         out["next_obs_mse"] = float(F.mse_loss(pred_next, next_obs))
         out["reward_mae"] = float((pred_r - reward).abs().mean())
         out["done_acc"] = float(((done_logit > 0) == (done > 0.5)).float().mean())
-        if grid_size is not None:
+        # next-cell accuracy is only meaningful for full-grid obs (agent channel 0);
+        # under egocentric/partial obs the agent is always centred, so skip it.
+        if grid_size is not None and obs_mode == "full":
             hw = grid_size * grid_size
             a0, a1 = AGENT_CH * hw, (AGENT_CH + 1) * hw
             pred_cell = pred_next[:, a0:a1].argmax(dim=1)
@@ -105,7 +108,8 @@ def evaluate_world_model(model, dataset, grid_size: int | None = None) -> dict:
 
 # --------------------------------------------------------------------- train
 def train_world_model(train_ds, val_ds, cfg, n_actions: int, device,
-                      grid_size: int | None = None, verbose: bool = True):
+                      grid_size: int | None = None, obs_mode: str = "full",
+                      verbose: bool = True):
     model = build_world_model(train_ds.obs_dim, n_actions, cfg).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     history = []
@@ -153,7 +157,7 @@ def train_world_model(train_ds, val_ds, cfg, n_actions: int, device,
             ep["loss"] += float(loss.detach()) * bs
             ep["n"] += bs
 
-        val = evaluate_world_model(model, val_ds, grid_size=grid_size)
+        val = evaluate_world_model(model, val_ds, grid_size=grid_size, obs_mode=obs_mode)
         rec = {"epoch": epoch, "train_loss": ep["loss"] / max(ep["n"], 1), **val}
         history.append(rec)
         if verbose and (epoch % max(cfg.epochs // 10, 1) == 0 or epoch == cfg.epochs - 1):

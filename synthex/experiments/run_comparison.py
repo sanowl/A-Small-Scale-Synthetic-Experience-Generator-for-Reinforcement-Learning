@@ -276,9 +276,9 @@ def run_comparison(cfg, seeds=None, snap_settings=None, device=None, verbose=Tru
         "real_only_final_success": _stat(
             [ps["real_history"][-1][1]["success_rate"] for ps in per_seed]),
         "synthetic": syn_summary,
-        "world_model_fidelity_mean": _stat(
-            [ps["wm_metrics"].get("next_cell_acc", ps["wm_metrics"].get("latent_cos"))
-             for ps in per_seed]),
+        "obs_mode": cfg.env.obs_mode,
+        "world_model_done_acc_mean": _stat([ps["wm_metrics"].get("done_acc") for ps in per_seed]),
+        "world_model_metrics_seed0": per_seed[0]["wm_metrics"],
         "snap_note": ("snap=on copies real static channels into imagined states "
                       "(a real-data subsidy); snap=off is the honest condition."),
         "plot": plot_path,
